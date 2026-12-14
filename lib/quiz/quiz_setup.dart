@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:testapp3/components/page_guide.dart';
 import 'package:provider/provider.dart';
 import 'package:testapp3/homepage.dart';
 import 'package:testapp3/quiz/quiz.dart';
@@ -21,25 +22,25 @@ class _QuizSetupPageState extends State<QuizSetupPage> {
     _QuizChoice(
       value: 2,
       title: 'Easy',
-      subtitle: 'Warm-up',
+      subtitle: 'Grade 2',
       icon: Icons.spa_rounded,
     ),
     _QuizChoice(
       value: 4,
       title: 'Medium',
-      subtitle: 'Balanced',
+      subtitle: 'Grade 4',
       icon: Icons.bolt_rounded,
     ),
     _QuizChoice(
       value: 8,
       title: 'Hard',
-      subtitle: 'Deeper',
+      subtitle: 'Grade 8',
       icon: Icons.local_fire_department_rounded,
     ),
     _QuizChoice(
       value: 12,
       title: 'Expert',
-      subtitle: 'Sharpest',
+      subtitle: 'Grade 12',
       icon: Icons.workspace_premium_rounded,
     ),
   ];
@@ -105,6 +106,7 @@ class _QuizSetupPageState extends State<QuizSetupPage> {
           onPressed: _goBackToBooks,
         ),
         title: const Text('Quiz Builder'),
+        actions: const [PageHelpButton(PageGuide.quizBuilder)],
         backgroundColor: Constants.appBar,
         foregroundColor: Constants.ink,
         surfaceTintColor: Colors.transparent,
@@ -239,9 +241,9 @@ class _QuizSetupPageState extends State<QuizSetupPage> {
             ],
           ),
           const SizedBox(height: 12),
-          _buildDirectionLine('1', 'Choose a book.'),
-          _buildDirectionLine('2', 'Choose a difficulty level.'),
-          _buildDirectionLine('3', 'Choose how many questions you want.'),
+          _buildDirectionLine('1', 'Pick a book.'),
+          _buildDirectionLine('2', 'Pick how hard it is.'),
+          _buildDirectionLine('3', 'Pick how many questions.'),
           const SizedBox(height: 14),
           Container(
             width: double.infinity,
@@ -251,7 +253,7 @@ class _QuizSetupPageState extends State<QuizSetupPage> {
               borderRadius: BorderRadius.circular(18),
             ),
             child: Text(
-              'Questions are AI-generated and may contain mistakes. Report anything that looks wrong. This quiz uses the whole book.',
+              'A computer (AI) writes these questions, so some may be wrong. Tap the flag to tell us. The quiz is about the whole book.',
               style: const TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
@@ -282,7 +284,7 @@ class _QuizSetupPageState extends State<QuizSetupPage> {
             child: Text(
               step,
               style: const TextStyle(
-                fontSize: 12,
+                fontSize: 13,
                 fontWeight: FontWeight.w800,
                 color: Constants.ink,
               ),
@@ -398,7 +400,7 @@ class _QuizSetupPageState extends State<QuizSetupPage> {
                         const Text(
                           'Selected',
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: 13,
                             fontWeight: FontWeight.w700,
                             color: Constants.mutedInk,
                           ),
@@ -523,7 +525,7 @@ class _QuizSetupPageState extends State<QuizSetupPage> {
             const SizedBox(height: 2),
             Text(
               choice.subtitle,
-              style: const TextStyle(fontSize: 12, color: Constants.mutedInk),
+              style: const TextStyle(fontSize: 13, color: Constants.mutedInk),
             ),
           ],
         ),
@@ -638,7 +640,7 @@ class _QuizSetupPageState extends State<QuizSetupPage> {
                 Text(
                   label,
                   style: const TextStyle(
-                    fontSize: 12,
+                    fontSize: 13,
                     color: Constants.mutedInk,
                   ),
                 ),

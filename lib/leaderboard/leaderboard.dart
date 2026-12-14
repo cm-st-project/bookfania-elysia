@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:testapp3/components/page_guide.dart';
 import 'package:testapp3/design_wrapper.dart';
 import 'package:testapp3/profile/profile.dart';
 import 'package:testapp3/util/constants.dart';
@@ -345,7 +346,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                   style: const TextStyle(
                     color: Constants.ink,
                     fontWeight: FontWeight.w700,
-                    fontSize: 12,
+                    fontSize: 13,
                   ),
                 ),
               ),
@@ -577,7 +578,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                 child: const Text(
                   'SIMULATED',
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 12,
                     letterSpacing: 0.8,
                     fontWeight: FontWeight.w800,
                     color: Constants.ink,
@@ -621,7 +622,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
           const Text(
             'Practice rivals are local Bookfania bots. Their activity advances from elapsed time, but never affects your live rank, promotion, or rewards.',
             style: TextStyle(
-              fontSize: 11,
+              fontSize: 12,
               height: 1.35,
               color: Constants.mutedInk,
             ),
@@ -690,7 +691,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                       const Text(
                         'BOT',
                         style: TextStyle(
-                          fontSize: 9,
+                          fontSize: 12,
                           letterSpacing: 0.8,
                           fontWeight: FontWeight.w800,
                           color: Constants.mutedInk,
@@ -703,7 +704,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                 Text(
                   entry.subtitle,
                   style: const TextStyle(
-                    fontSize: 11,
+                    fontSize: 12,
                     color: Constants.mutedInk,
                   ),
                 ),
@@ -779,7 +780,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                   isLocked ? 'Locked' : 'Now',
                   style: TextStyle(
                     color: isLocked ? Constants.mutedInk : Constants.accent,
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -997,7 +998,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                     '${entry.weeklyScore}',
                     style: const TextStyle(
                       color: Constants.ink,
-                      fontSize: 12,
+                      fontSize: 13,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -1028,6 +1029,10 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
             MaterialPageRoute(
               builder:
                   (_) => DesignWrapper(
+                    guide:
+                        isCurrentUser
+                            ? PageGuide.profile
+                            : PageGuide.readerProfile,
                     wrappedWidget: ProfileScreen(friendCode: entry.friendCode),
                   ),
             ),
@@ -1114,7 +1119,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                                 style: TextStyle(
                                   color: Constants.accent,
                                   fontWeight: FontWeight.w700,
-                                  fontSize: 12,
+                                  fontSize: 13,
                                 ),
                               ),
                             ),
@@ -1125,7 +1130,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                         '@${entry.friendCode}',
                         style: TextStyle(
                           color: Colors.grey.shade600,
-                          fontSize: 12,
+                          fontSize: 13,
                         ),
                       ),
                     ],

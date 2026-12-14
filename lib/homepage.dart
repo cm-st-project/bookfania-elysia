@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'books/book_provider.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:testapp3/components/page_guide.dart';
 import 'package:testapp3/books/bookscreen.dart';
 import 'package:testapp3/components/reading_cat.dart';
 import 'package:testapp3/friends/chat.dart';
@@ -11,8 +12,10 @@ import 'package:testapp3/leaderboard/leaderboard.dart';
 import 'package:testapp3/landing.dart';
 import 'package:testapp3/profile/profile.dart';
 import 'package:testapp3/quiz/generate_quiz.dart';
+import 'package:testapp3/tutorial.dart';
 import 'package:testapp3/util/constants.dart';
 import 'package:testapp3/util/firebase_utils.dart';
+import 'package:testapp3/util/tutorial_store.dart';
 
 class HomePage extends StatefulWidget {
   final int initialpage;
@@ -34,6 +37,19 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   String? _sessionCode;
   late int selectedpage = widget.initialpage;
 
+  // Page guides wait until the welcome tutorial is done, and the page it opened
+  // on skips its guide until the next visit so kids don't get two in a row.
+  bool _guidesReady = false;
+  bool _autoShowGuide = true;
+  static const _guides = [
+    PageGuide.quests,
+    PageGuide.friends,
+    PageGuide.books,
+    PageGuide.chats,
+    PageGuide.profile,
+    PageGuide.leagues,
+  ];
+
   Future<void> _setStatus(bool online) async {
     final code = _sessionCode;
     if (code == null) return;
@@ -51,6 +67,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       return;
     }
     setState(() {
+      _autoShowGuide = true;
       selectedpage = index;
     });
   }
@@ -86,9 +103,26 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ];
       });
       unawaited(_setStatus(true));
+      unawaited(_showTutorialOnce());
     } catch (error) {
       if (mounted) setState(() => _loadError = error.toString());
     }
+  }
+
+  /// Shows the tutorial the first time an account is used on this device.
+  Future<void> _showTutorialOnce() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+    final seen = await TutorialStore.hasSeen(uid);
+    if (!mounted || FirebaseAuth.instance.currentUser?.uid != uid) return;
+    // The user may have already moved on to another screen.
+    if (!seen && (ModalRoute.of(context)?.isCurrent ?? false)) {
+      await TutorialPage.show(context);
+      await TutorialStore.markSeen(uid);
+      if (!mounted) return;
+      _autoShowGuide = false;
+    }
+    setState(() => _guidesReady = true);
   }
 
   @override
@@ -176,9 +210,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ],
         ),
         actions: [
+          if (_guidesReady)
+            PageHelpButton(
+              _guides[selectedpage],
+              key: ValueKey('guide-$selectedpage'),
+              autoShow: _autoShowGuide,
+            ),
           Padding(
             padding: const EdgeInsets.only(right: 10),
             child: IconButton(
+              tooltip: 'Log out',
               icon: const Icon(Icons.logout_rounded, color: Constants.ink),
               style: IconButton.styleFrom(
                 side: const BorderSide(color: Constants.outline, width: 1.1),
@@ -187,6 +228,28 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 ),
               ),
               onPressed: () async {
+                final confirmed = await showDialog<bool>(
+                  context: context,
+                  builder:
+                      (dialogContext) => AlertDialog(
+                        title: const Text('Log out?'),
+                        content: const Text(
+                          'You will need to sign in again to see your books.',
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(dialogContext, true),
+                            child: const Text('Log out'),
+                          ),
+                          FilledButton(
+                            onPressed:
+                                () => Navigator.pop(dialogContext, false),
+                            child: const Text('Stay here'),
+                          ),
+                        ],
+                      ),
+                );
+                if (confirmed != true || !context.mounted) return;
                 unawaited(_setStatus(false));
                 context.read<BookProvider>().clearBook();
                 FirebaseUtils.clearSession();
@@ -220,9 +283,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   elevation: 0,
                   selectedLabelStyle: const TextStyle(
                     fontWeight: FontWeight.w700,
-                    fontSize: 12,
+                    fontSize: 13,
                   ),
-                  unselectedLabelStyle: const TextStyle(fontSize: 12),
+                  unselectedLabelStyle: const TextStyle(fontSize: 13),
                   currentIndex: selectedpage,
                   onTap: onItemTap,
                   items: const [

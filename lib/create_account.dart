@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:testapp3/components/page_guide.dart';
 import 'package:testapp3/login_page.dart';
 import 'package:testapp3/util/constants.dart';
 import 'package:testapp3/util/apple_services.dart';
@@ -173,7 +174,7 @@ class _CreateAccountState extends State<Createaccount> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 12,
+                  fontSize: 13,
                   fontWeight: FontWeight.w700,
                   color: isSelected ? Constants.ink : Constants.mutedInk,
                 ),
@@ -212,22 +213,29 @@ class _CreateAccountState extends State<Createaccount> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 46,
-                    height: 46,
-                    decoration: BoxDecoration(
-                      color: Constants.surface,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: Constants.border),
-                    ),
-                    child: IconButton(
-                      onPressed: _goBack,
-                      icon: const Icon(
-                        Icons.arrow_back_ios_new_rounded,
-                        color: Constants.ink,
-                        size: 20,
+                  Row(
+                    children: [
+                      Container(
+                        width: 46,
+                        height: 46,
+                        decoration: BoxDecoration(
+                          color: Constants.surface,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: Constants.border),
+                        ),
+                        child: IconButton(
+                          tooltip: 'Back',
+                          onPressed: _goBack,
+                          icon: const Icon(
+                            Icons.arrow_back_ios_new_rounded,
+                            color: Constants.ink,
+                            size: 20,
+                          ),
+                        ),
                       ),
-                    ),
+                      const Spacer(),
+                      const PageHelpButton(PageGuide.createAccount),
+                    ],
                   ),
                   const SizedBox(height: 14),
                   Container(
@@ -359,7 +367,7 @@ class _CreateAccountState extends State<Createaccount> {
                                 child: Text(
                                   'or use email',
                                   style: TextStyle(
-                                    fontSize: 12,
+                                    fontSize: 13,
                                     fontWeight: FontWeight.w700,
                                     color: Constants.mutedInk,
                                   ),

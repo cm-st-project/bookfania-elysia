@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:testapp3/components/page_guide.dart';
 import 'package:testapp3/components/reading_cat.dart';
 import 'package:testapp3/create_account.dart';
 import 'package:testapp3/util/constants.dart';
@@ -119,6 +120,10 @@ class _LoginPageState extends State<LoginPage> {
                 constraints: const BoxConstraints(maxWidth: 500),
                 child: Column(
                   children: [
+                    const Align(
+                      alignment: Alignment.centerRight,
+                      child: PageHelpButton(PageGuide.signIn),
+                    ),
                     _buildWelcomePanel(),
                     const SizedBox(height: 16),
                     _buildSignInPanel(),
@@ -135,7 +140,7 @@ class _LoginPageState extends State<LoginPage> {
   Widget _buildWelcomePanel() {
     return SizedBox(
       width: double.infinity,
-      height: 208,
+      height: 226,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
@@ -159,7 +164,7 @@ class _LoginPageState extends State<LoginPage> {
             child: Text(
               'BOOKFANIA\nSIGN IN',
               style: TextStyle(
-                fontSize: 11,
+                fontSize: 12,
                 height: 1.5,
                 letterSpacing: 1.3,
                 fontWeight: FontWeight.w800,
@@ -194,7 +199,7 @@ class _LoginPageState extends State<LoginPage> {
               child: const Text(
                 'PICK UP WHERE YOU LEFT OFF',
                 style: TextStyle(
-                  fontSize: 9,
+                  fontSize: 12,
                   letterSpacing: 0.9,
                   fontWeight: FontWeight.w800,
                   color: Constants.ink,
@@ -246,7 +251,7 @@ class _LoginPageState extends State<LoginPage> {
             ),
             const SizedBox(height: 6),
             const Text(
-              'Sign in to return to your library, quizzes, and reading goals.',
+              'Sign in to see your books and quizzes.',
               style: TextStyle(
                 fontSize: 14,
                 height: 1.45,

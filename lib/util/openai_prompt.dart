@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'book_service.dart';
@@ -7,21 +8,35 @@ import 'firebase_utils.dart';
 import 'service_exception.dart';
 
 class OpenaiPrompt {
+  /// Debug builds can call OpenAI directly with a development key instead of
+  /// the Cloud Function by adding "DIRECT_OPENAI": true to dev-secrets.json.
+  static const useDirectKey =
+      kDebugMode && bool.fromEnvironment('DIRECT_OPENAI');
+
   static Future<Map<String, dynamic>> generateQuizQuestions(
     int numberOfQuestions,
     String bookId,
     int difficulty, {
     String? chapterScope,
   }) async {
-    // The direct-key option for this project is deliberately restricted to debug.
-    ensureConfigured();
     final service = FirebaseUtils.service;
-    final result = await DirectQuizApi().generate(
-      numberOfQuestions,
-      bookId,
-      difficulty,
-      chapterScope: chapterScope,
-    );
+    final Map<String, dynamic> result;
+    if (useDirectKey) {
+      ensureConfigured();
+      result = await DirectQuizApi().generate(
+        numberOfQuestions,
+        bookId,
+        difficulty,
+        chapterScope: chapterScope,
+      );
+    } else {
+      result = await CloudQuizApi().generate(
+        numberOfQuestions,
+        bookId,
+        difficulty,
+        chapterScope: chapterScope,
+      );
+    }
     final id = await service.saveQuiz(result);
     return {...result, 'attemptId': id};
   }
@@ -78,16 +93,103 @@ class OpenaiPrompt {
           'The quiz has duplicate choices. Please retry.',
         );
       }
+      final explanation = item['explanation'];
+      final why = explanation is String ? explanation.trim() : '';
       return <String, dynamic>{
         'question': (item['question'] as String).trim(),
         'choices': choices,
         'answer': item['answer'],
+        // Older quizzes have no explanation.
+        if (why.isNotEmpty)
+          'explanation': why.length > 400 ? why.substring(0, 400) : why,
       };
     }).toList();
   }
 }
 
-/// Direct HTTP client, injectable for regression tests without paid requests.
+/// Makes quizzes with the generateQuiz Cloud Function (quiz-function/), which
+/// keeps the OpenAI key on the server.
+class CloudQuizApi {
+  final Future<Object?> Function(Map<String, dynamic> data)? _call;
+
+  /// [call] replaces the Cloud Function in tests.
+  CloudQuizApi({Future<Object?> Function(Map<String, dynamic> data)? call})
+    : _call = call;
+
+  static Future<Object?> _callFunction(Map<String, dynamic> data) async {
+    final callable = FirebaseFunctions.instanceFor(
+      region: 'us-central1',
+    ).httpsCallable(
+      'generateQuiz',
+      options: HttpsCallableOptions(timeout: const Duration(seconds: 160)),
+    );
+    return (await callable.call<Object?>(data)).data;
+  }
+
+  Future<Map<String, dynamic>> generate(
+    int count,
+    String bookId,
+    int difficulty, {
+    String? chapterScope,
+  }) async {
+    final settings = <String, dynamic>{
+      'bookId': bookId,
+      'count': count,
+      'difficulty': difficulty,
+      'chapterScope': chapterScope ?? '',
+    };
+    final Object? data;
+    try {
+      data = await (_call ?? _callFunction)(settings);
+    } on FirebaseFunctionsException catch (error) {
+      throw ServiceException(cloudErrorMessage(error.code, error.message));
+    } on TimeoutException {
+      throw const ServiceException('Quiz generation timed out. Please retry.');
+    }
+    if (data is! Map ||
+        data['title'] is! String ||
+        (data['title'] as String).trim().isEmpty) {
+      throw const ServiceException(
+        'The generated quiz was unreadable. Please retry.',
+      );
+    }
+    final authors = data['authors'];
+    return {
+      ...settings,
+      'title': data['title'],
+      'authors':
+          authors is List ? authors.whereType<String>().toList() : <String>[],
+      'questions': OpenaiPrompt.validateQuestions(data['questions'], count),
+    };
+  }
+
+  /// The function sends kid-friendly messages; other failures get our own.
+  static String cloudErrorMessage(String code, String? message) {
+    switch (code) {
+      case 'not-found':
+        return 'Quizzes are not set up yet. Please try again later.';
+      case 'unauthenticated':
+        return 'Please sign in again to take a quiz.';
+      case 'deadline-exceeded':
+        return 'Quiz generation timed out. Please retry.';
+      case 'invalid-argument':
+      case 'failed-precondition':
+      case 'resource-exhausted':
+      case 'unavailable':
+      case 'internal':
+        final text = message?.trim() ?? '';
+        // Network errors arrive as a bare code such as "UNAVAILABLE".
+        if (text.isNotEmpty && text != text.toUpperCase()) return text;
+        if (code == 'unavailable') {
+          return 'Cannot reach the quiz server. Check your connection.';
+        }
+    }
+    return 'The quiz could not be made. Please retry.';
+  }
+}
+
+/// Direct HTTP client for debug builds, injectable for regression tests
+/// without paid requests.
 class DirectQuizApi {
   final http.Client? client;
   final String apiKey;
@@ -198,9 +300,10 @@ class DirectQuizApi {
           'items': {
             'type': 'object',
             'additionalProperties': false,
-            'required': ['question', 'choices', 'answer'],
+            'required': ['question', 'choices', 'answer', 'explanation'],
             'properties': {
               'question': {'type': 'string'},
+              'explanation': {'type': 'string'},
               'choices': {
                 'type': 'array',
                 'minItems': 4,
@@ -241,7 +344,9 @@ class DirectQuizApi {
               'Do not invent plot events or chapter boundaries. '
               'If you cannot reliably produce all $count questions, return supported=false and questions=null. '
               'Otherwise return supported=true and exactly $count questions, never a shorter sample. '
-              'Each question must have four distinct choices and one correct answer indexed 0–3. No duplicate questions.',
+              'Each question must have four distinct choices and one correct answer indexed 0–3. No duplicate questions. '
+              'For each question, write an explanation: one short, friendly sentence (under 25 words) a child at this grade can read, '
+              'saying why the correct answer is right, using only facts from the book. Do not start with "Correct".',
         },
         {
           'role': 'user',

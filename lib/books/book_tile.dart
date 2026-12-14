@@ -1,4 +1,8 @@
+import 'dart:async';
+
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:testapp3/util/book_suggestions.dart';
 import 'package:testapp3/books/preview.dart';
 import 'package:testapp3/util/constants.dart';
 
@@ -68,6 +72,23 @@ class BookTile extends StatelessWidget {
     );
   }
 
+  /// Remembers books opened from search for "Books you might like".
+  void _remember() {
+    String? uid;
+    try {
+      uid = FirebaseAuth.instance.currentUser?.uid;
+    } catch (_) {
+      return; // Firebase is not set up, for example in widget tests.
+    }
+    if (uid == null) return;
+    unawaited(
+      RecentBooks.add(
+        uid,
+        RecentBook(id: bookId, title: title, author: author, genre: genre),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final hasGenre = genre.trim().isNotEmpty;
@@ -75,6 +96,7 @@ class BookTile extends StatelessWidget {
 
     return GestureDetector(
       onTap: () {
+        if (!review) _remember();
         if (onTapOverride != null) {
           onTapOverride!();
           return;

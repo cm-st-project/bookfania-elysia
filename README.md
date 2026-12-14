@@ -3,13 +3,19 @@
 A Flutter reading companion with Google Books search, AI quizzes, private
 libraries, friends, chat, quests, and weekly leagues.
 
-## Cloud-Functions-free app
+## How it is built
 
 The mobile app uses Firebase Authentication and the Firestore client SDK
-directly. Book search calls Google Books, with Open Library as a backup. Quizzes
-verify each book's title and author with its original catalog. Development quiz
-generation calls OpenAI directly. There is no backend URL, HTTP function,
-scheduled function, or Functions deployment in the app configuration.
+directly. Book search calls Google Books, with Open Library as a backup.
+Quizzes are made by one Cloud Function, `generateQuiz` in `quiz-function/`. It
+checks the reader is signed in, limits quizzes per reader and per day, verifies
+the book's title and author with its catalog, and asks OpenAI for the questions.
+Book search and "Books you might like" use a second function, `searchBooks`,
+which searches Google Books with the project's key, hides books Google marks as
+mature, remembers each search for 24 hours, and allows 300 searches per reader
+per day. If it is unavailable, the app searches Google Books and Open Library
+directly. The OpenAI and Google Books keys stay in Firebase Secret Manager,
+never in the app.
 
 Firebase's display name is **bookfania**; its project ID is **readigo**
 (project number **550818826311**).
@@ -29,41 +35,43 @@ If the database still contains prototype profiles without `accounts/{uid}`
 mappings, follow [migration instructions](docs/RELEASE.md) first to retain their
 friend codes, reviews, and progress. The app never claims private data by email.
 
-### Development quizzes
+### Quizzes (Cloud Function)
 
-The selected direct-key option works only in **debug** builds. Create an ignored
-`dev-secrets.json` file locally containing your development credential:
-
-```json
-{"OPENAI_API_KEY": "YOUR_DEVELOPMENT_KEY"}
-```
+The function needs the Blaze plan and two secrets. Set them once; each command
+asks you to paste the key, so it is not saved in your terminal history:
 
 ```sh
-flutter run --dart-define-from-file=dev-secrets.json
+firebase functions:secrets:set OPENAI_API_KEY --project readigo
+firebase functions:secrets:set GOOGLE_BOOKS_API_KEY --project readigo
 ```
 
-For local development, `sh scripts/flutter_dev.sh run` and
-`sh scripts/flutter_dev.sh apk` always include that file and use debug mode.
-The launcher stops if the file is missing, so an artwork rebuild cannot silently
-omit the quiz configuration. The old `assets/.env` file is not loaded by the app.
+Test and deploy:
 
-In Android Studio, select the local **Bookfania Development** run configuration.
-For another Flutter configuration, set **Additional run args** to
-`--debug --dart-define-from-file=dev-secrets.json`. Stop the app and run it again
-after changing this setting; hot reload does not add new Dart defines. The local
-configuration contains only the secrets-file path, not the key itself.
+```sh
+cd quiz-function && npm install && npm test && cd ..
+firebase deploy --only functions:quiz --project readigo
+```
 
-The development APK launcher creates the normal `app-debug.apk` to keep its
-version code consistent with Android Studio's builds and preserve installed data.
+Limits are at the top of `quiz-function/index.js` (20 quizzes per reader per day,
+1000 for the whole app, 300 searches per reader per day). Change them there and deploy again. To change a key, set
+the secret again and redeploy. Server errors appear in the Firebase console under
+Functions > Logs; kids only see friendly messages.
 
-Do not commit the file or distribute builds containing this key. Dart defines
-do not hide secrets in a compiled app. Profile/release builds reject direct quiz
-generation; run their build commands without the secrets file. Other app features
-do not need an OpenAI key. No `.env` file or Firebase Secret Manager is loaded.
+### Optional: direct OpenAI key for debug builds
 
-The API uses [OpenAI structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs)
-and validates counts, choices, and answer indices. Questions can still be wrong;
-unsupported titles are rejected and readers can report mistakes.
+For offline development you can skip the function. Create an ignored
+`dev-secrets.json`:
+
+```json
+{"OPENAI_API_KEY": "YOUR_DEVELOPMENT_KEY", "DIRECT_OPENAI": true}
+```
+
+and run `flutter run --dart-define-from-file=dev-secrets.json` (or
+`sh scripts/flutter_dev.sh run`). Without `"DIRECT_OPENAI": true` the app uses the
+Cloud Function, even when the file is passed. Profile and release builds always
+use the function. Hot reload does not add new Dart defines; stop and run again.
+Never commit the file or share builds made with it: a key inside an app can be
+extracted.
 
 ## Regression checks
 

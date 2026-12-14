@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:testapp3/components/page_guide.dart';
 import 'package:flutter/services.dart';
 import 'package:testapp3/books/book_tile.dart';
 import 'package:testapp3/chat/chat_page.dart';
@@ -10,6 +11,7 @@ import 'package:testapp3/profile/edit_profile.dart';
 import 'package:testapp3/profile/profile_header.dart';
 
 import '../homepage.dart';
+import '../tutorial.dart';
 import '../books/library_page.dart';
 import '../util/constants.dart';
 import '../util/firebase_utils.dart';
@@ -421,7 +423,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             const SizedBox(height: 6),
             Text(
               label,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
             ),
           ],
         ),
@@ -528,6 +530,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                       MaterialPageRoute(
                                         builder:
                                             (_) => DesignWrapper(
+                                              guide: PageGuide.editProfile,
                                               wrappedWidget: EditProfilePage(
                                                 userData: userData,
                                                 friendCode: friendCode,
@@ -658,6 +661,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             MaterialPageRoute(
                               builder:
                                   (_) => DesignWrapper(
+                                    guide: PageGuide.editProfile,
                                     wrappedWidget: EditProfilePage(
                                       userData: userData,
                                       friendCode: widget.friendCode,
@@ -688,6 +692,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                    ),
+                  if (isOwnProfile)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: ElevatedButton.icon(
+                        onPressed: () => TutorialPage.show(context),
+                        icon: const Icon(Icons.help_outline_rounded),
+                        label: const Text('How to play'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Constants.surface,
+                          foregroundColor: Constants.ink,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 20,
+                            vertical: 14,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
                         ),
                       ),
                     ),

@@ -448,6 +448,57 @@ void main() {
       }
     },
   );
+  test('cloud quizzes send settings and validate the reply', () async {
+    Map<String, dynamic>? sent;
+    final api = CloudQuizApi(
+      call: (data) async {
+        sent = data;
+        return {
+          'title': 'Book',
+          'authors': ['Author'],
+          'questions': questions(),
+        };
+      },
+    );
+    final quiz = await api.generate(5, 'volume', 2);
+    expect(sent, {
+      'bookId': 'volume',
+      'count': 5,
+      'difficulty': 2,
+      'chapterScope': '',
+    });
+    expect(quiz['questions'], questions());
+    expect(quiz['authors'], ['Author']);
+    final id = await alice.saveQuiz(quiz);
+    final answers = questions().map((q) => q['answer'] as int).toList();
+    expect((await alice.submitQuiz(id, answers))['correctCount'], 5);
+
+    final short = CloudQuizApi(
+      call: (_) async => {'title': 'Book', 'questions': questions(4)},
+    );
+    await expectLater(short.generate(5, 'volume', 2), throwsException);
+  });
+  test('cloud quiz errors show friendly messages', () {
+    expect(
+      CloudQuizApi.cloudErrorMessage(
+        'resource-exhausted',
+        'You made 20 quizzes today. Come back tomorrow for more!',
+      ),
+      contains('Come back tomorrow'),
+    );
+    expect(
+      CloudQuizApi.cloudErrorMessage('unavailable', 'UNAVAILABLE'),
+      contains('Check your connection'),
+    );
+    expect(
+      CloudQuizApi.cloudErrorMessage('not-found', 'NOT_FOUND'),
+      contains('not set up yet'),
+    );
+    expect(
+      CloudQuizApi.cloudErrorMessage('unknown', 'stack trace here'),
+      'The quiz could not be made. Please retry.',
+    );
+  });
   test('25-question quizzes still reject short or duplicate responses', () {
     expect(
       () => OpenaiPrompt.validateQuestions(questions(24), 25),

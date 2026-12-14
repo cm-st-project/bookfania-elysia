@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:testapp3/components/page_guide.dart';
 import 'book_tile.dart';
 import 'review.dart';
 
@@ -51,7 +52,10 @@ class _LibraryPageState extends State<LibraryPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Your Library')),
+    appBar: AppBar(
+      title: const Text('Your Library'),
+      actions: const [PageHelpButton(PageGuide.library)],
+    ),
     body: ListView.builder(
       padding: const EdgeInsets.all(16),
       itemCount: _books.length + 1,

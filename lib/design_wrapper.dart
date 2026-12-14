@@ -1,10 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:testapp3/components/page_guide.dart';
 import 'package:testapp3/util/constants.dart';
 
 class DesignWrapper extends StatelessWidget {
   final Widget wrappedWidget;
+  final PageGuide guide;
 
-  const DesignWrapper({super.key, required this.wrappedWidget});
+  const DesignWrapper({
+    super.key,
+    required this.wrappedWidget,
+    required this.guide,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -17,6 +23,7 @@ class DesignWrapper extends StatelessWidget {
         foregroundColor: Constants.ink,
         surfaceTintColor: Colors.transparent,
         titleSpacing: 16,
+        actions: [PageHelpButton(guide)],
         title: const Text(
           "Bookfania",
           style: TextStyle(

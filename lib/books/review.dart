@@ -1,5 +1,6 @@
 import 'package:testapp3/util/firebase_utils.dart';
 import 'package:flutter/material.dart';
+import 'package:testapp3/components/page_guide.dart';
 import 'package:testapp3/homepage.dart';
 import 'package:testapp3/util/constants.dart';
 
@@ -109,6 +110,7 @@ class _BookReviewPageState extends State<BookReviewPage> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Add to Library'),
+        actions: const [PageHelpButton(PageGuide.review)],
         backgroundColor: Constants.appBar,
         foregroundColor: Constants.ink,
       ),
@@ -213,6 +215,7 @@ class _BookReviewPageState extends State<BookReviewPage> {
                 children: List.generate(5, (i) {
                   final starIndex = i + 1;
                   return IconButton(
+                    tooltip: starIndex == 1 ? '1 star' : '$starIndex stars',
                     icon: Icon(
                       starrating >= starIndex ? Icons.star : Icons.star_border,
                       color:
@@ -256,7 +259,7 @@ class _BookReviewPageState extends State<BookReviewPage> {
                       ),
                       child: const Padding(
                         padding: EdgeInsets.symmetric(vertical: 14),
-                        child: Text('Submit', style: TextStyle(fontSize: 16)),
+                        child: Text('Save', style: TextStyle(fontSize: 16)),
                       ),
                     ),
                   ),

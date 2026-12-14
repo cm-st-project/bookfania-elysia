@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:testapp3/components/page_guide.dart';
 import 'package:provider/provider.dart';
 import 'package:testapp3/books/review.dart';
 import 'package:testapp3/books/book_provider.dart';
@@ -85,6 +86,48 @@ class _BookPreviewState extends State<BookPreview> {
     );
   }
 
+  Widget _startQuizButton() => _actionButton(
+    icon: Icons.quiz_outlined,
+    label: 'Start Quiz',
+    backgroundColor: _accent,
+    // White on the blush accent is too faint to read.
+    foregroundColor: _textPrimary,
+    onPressed: _startQuiz,
+  );
+
+  void _startQuiz() {
+    if (currentUser == null) {
+      showLoginAlert();
+      return;
+    }
+    if (!Book.hasQuizBookId(widget.bookId)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'We can’t make a quiz for this book. Try another copy of it.',
+          ),
+        ),
+      );
+      return;
+    }
+    context.read<BookProvider>().setBook(
+      Book(
+        id: widget.bookId,
+        title: widget.title,
+        authors: [widget.author],
+        pageCount: widget.pages,
+        description: widget.description,
+        genre: widget.genre,
+        thumbnailUrl: widget.bookImageurl,
+        shopurl: widget.shopurl,
+      ),
+    );
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const QuizSetupPage()),
+    );
+  }
+
   Widget _sectionCard({required Widget child}) {
     return Container(
       padding: const EdgeInsets.all(18),
@@ -128,7 +171,7 @@ class _BookPreviewState extends State<BookPreview> {
           Text(
             label.toUpperCase(),
             style: const TextStyle(
-              fontSize: 11,
+              fontSize: 12,
               letterSpacing: 1.0,
               fontWeight: FontWeight.w700,
               color: _textMuted,
@@ -326,7 +369,7 @@ class _BookPreviewState extends State<BookPreview> {
               children: [
                 Text(
                   label,
-                  style: const TextStyle(fontSize: 12, color: _textMuted),
+                  style: const TextStyle(fontSize: 13, color: _textMuted),
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -399,10 +442,12 @@ class _BookPreviewState extends State<BookPreview> {
 
   @override
   Widget build(BuildContext context) {
-    final bookprovider = context.read<BookProvider>();
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.title, overflow: TextOverflow.ellipsis),
+        actions: [
+          PageHelpButton(widget.review ? PageGuide.savedBook : PageGuide.book),
+        ],
         backgroundColor: Constants.appBar,
         foregroundColor: _textPrimary,
         elevation: 0,
@@ -556,7 +601,7 @@ class _BookPreviewState extends State<BookPreview> {
                         ),
                       if (!_hasPageCount && !_hasGenre)
                         const Text(
-                          'Extra book details were not provided for this title.',
+                          'We do not know more about this book yet.',
                           style: TextStyle(fontSize: 15, color: _textMuted),
                         ),
                     ],
@@ -564,16 +609,23 @@ class _BookPreviewState extends State<BookPreview> {
                 ),
                 const SizedBox(height: 18),
                 widget.review
-                    ? ReviewWidget(
-                      review: widget.reviewText,
-                      rating: widget.rating,
+                    ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ReviewWidget(
+                          review: widget.reviewText,
+                          rating: widget.rating,
+                        ),
+                        const SizedBox(height: 18),
+                        _startQuizButton(),
+                      ],
                     )
                     : _sectionCard(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Text(
-                            'Actions',
+                            'What do you want to do?',
                             style: TextStyle(
                               fontSize: 20,
                               fontWeight: FontWeight.w700,
@@ -583,7 +635,7 @@ class _BookPreviewState extends State<BookPreview> {
                           const SizedBox(height: 14),
                           _actionButton(
                             icon: Icons.chrome_reader_mode_outlined,
-                            label: 'Open Preview',
+                            label: 'Look Inside',
                             backgroundColor: _primary,
                             foregroundColor: Colors.white,
                             onPressed: () async {
@@ -612,47 +664,7 @@ class _BookPreviewState extends State<BookPreview> {
                             },
                           ),
                           const SizedBox(height: 12),
-                          _actionButton(
-                            icon: Icons.quiz_outlined,
-                            label: 'Start Quiz',
-                            backgroundColor: _accent,
-                            foregroundColor: Colors.white,
-                            onPressed: () {
-                              if (currentUser == null) {
-                                showLoginAlert();
-                                return;
-                              }
-                              if (!Book.hasQuizBookId(widget.bookId)) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text(
-                                      'This title is missing a valid catalog entry. Choose another edition for a quiz.',
-                                    ),
-                                  ),
-                                );
-                                return;
-                              }
-
-                              bookprovider.setBook(
-                                Book(
-                                  id: widget.bookId,
-                                  title: widget.title,
-                                  authors: [widget.author],
-                                  pageCount: widget.pages,
-                                  description: widget.description,
-                                  genre: widget.genre,
-                                  thumbnailUrl: widget.bookImageurl,
-                                  shopurl: widget.shopurl,
-                                ),
-                              );
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => const QuizSetupPage(),
-                                ),
-                              );
-                            },
-                          ),
+                          _startQuizButton(),
                           const SizedBox(height: 12),
                           _actionButton(
                             icon: Icons.library_add_outlined,

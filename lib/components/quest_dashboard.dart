@@ -157,7 +157,7 @@ class _QuestDashboardState extends State<QuestDashboard> {
                   Text(
                     labels[index],
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: 13,
                       fontWeight: FontWeight.w800,
                       color: today ? Constants.cocoa : Constants.mutedInk,
                     ),
