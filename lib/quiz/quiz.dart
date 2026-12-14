@@ -1,9 +1,12 @@
 import 'package:testapp3/util/firebase_utils.dart';
 import 'package:flutter/material.dart';
+import 'package:testapp3/components/page_guide.dart';
+import 'package:testapp3/components/read_aloud.dart';
 import 'package:testapp3/quiz/quiz_result.dart';
 import 'package:testapp3/quiz/quiz_setup.dart';
 import 'package:testapp3/util/constants.dart';
 import 'package:testapp3/util/openai_prompt.dart';
+import 'package:testapp3/util/read_aloud.dart';
 
 class QuizScreen extends StatefulWidget {
   final String book;
@@ -37,12 +40,39 @@ class _QuizScreenState extends State<QuizScreen> {
   String? _attemptId;
   String? _error;
 
-  void _goToQuizHome() {
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(builder: (_) => const QuizSetupPage()),
-      (route) => false,
-    );
+  Future<void> _goToQuizHome() async {
+    if (_submitting) return;
+    if (selectedAnswers.any((answer) => answer != -1)) {
+      final leave = await showDialog<bool>(
+        context: context,
+        builder:
+            (dialogContext) => AlertDialog(
+              title: const Text('Leave this quiz?'),
+              content: const Text('Your answers will not be saved.'),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, true),
+                  child: const Text('Leave'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(dialogContext, false),
+                  child: const Text('Keep going'),
+                ),
+              ],
+            ),
+      );
+      if (leave != true || !mounted) return;
+    }
+    // Go back to the quiz builder underneath. Clearing the whole stack here
+    // removed the home screen, so the next Back press closed the app.
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      navigator.pop();
+    } else {
+      navigator.pushReplacement(
+        MaterialPageRoute(builder: (_) => const QuizSetupPage()),
+      );
+    }
   }
 
   Future<void> loadQuestions() async {
@@ -224,12 +254,15 @@ class _QuizScreenState extends State<QuizScreen> {
           foregroundColor: Constants.ink,
           surfaceTintColor: Colors.transparent,
           leading: IconButton(
+            tooltip: 'Leave quiz',
             icon: const Icon(Icons.arrow_back_ios_new_rounded),
             onPressed: _goToQuizHome,
           ),
           title: const Text('Quiz Time'),
           actions: [
+            const PageHelpButton(PageGuide.quiz),
             IconButton(
+              tooltip: 'Report this question',
               icon: Icon(
                 Icons.flag_outlined,
                 color: isReported ? Colors.redAccent : Constants.ink,
@@ -264,8 +297,11 @@ class _QuizScreenState extends State<QuizScreen> {
                       Expanded(
                         child: PageView.builder(
                           controller: _pageController,
-                          onPageChanged:
-                              (page) => setState(() => _currentPage = page),
+                          onPageChanged: (page) {
+                            // Don't keep reading the last question.
+                            ReadAloud.instance.stop();
+                            setState(() => _currentPage = page);
+                          },
                           itemCount: questions.length,
                           itemBuilder: (context, index) {
                             final question = questions[index];
@@ -350,8 +386,8 @@ class _QuizScreenState extends State<QuizScreen> {
                           ? 'Whole Book'
                           : widget.chapterScope!,
                     ),
-                    _buildMiniChip('D${widget.difficulty}'),
-                    _buildMiniChip('${widget.numberOfQuestion}Q'),
+                    _buildMiniChip('Grade ${widget.difficulty}'),
+                    _buildMiniChip('${widget.numberOfQuestion} questions'),
                   ],
                 ),
               ],
@@ -377,7 +413,7 @@ class _QuizScreenState extends State<QuizScreen> {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(
-            fontSize: 12,
+            fontSize: 13,
             fontWeight: FontWeight.w700,
             color: Constants.ink,
           ),
@@ -388,6 +424,9 @@ class _QuizScreenState extends State<QuizScreen> {
 
   Widget _buildQuestionCard(int index, dynamic question) {
     final choices = List<String>.from(question['choices'] as List);
+    final text = question['question'] as String;
+    final readId = 'quiz-$_attemptId-$index';
+    String letter(int i) => String.fromCharCode(65 + i);
 
     return Container(
       padding: const EdgeInsets.all(18),
@@ -406,21 +445,35 @@ class _QuizScreenState extends State<QuizScreen> {
                   children: [
                     Row(
                       children: [
-                        _buildMiniChip('Q${index + 1}'),
-                        const Spacer(),
-                        const Text(
-                          'Tap one',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: Constants.mutedInk,
+                        _buildMiniChip('Question ${index + 1}'),
+                        const SizedBox(width: 8),
+                        ReadAloudButton(
+                          id: readId,
+                          parts: [
+                            text,
+                            for (var i = 0; i < choices.length; i++)
+                              '${letter(i)}. ${choices[i]}',
+                          ],
+                        ),
+                        const SizedBox(width: 8),
+                        const Expanded(
+                          child: Text(
+                            'Tap your answer',
+                            textAlign: TextAlign.end,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: Constants.mutedInk,
+                            ),
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 8),
-                    Text(
-                      question['question'],
+                    ReadAloudText(
+                      text,
+                      id: readId,
+                      part: 0,
                       style: const TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w800,
@@ -436,8 +489,10 @@ class _QuizScreenState extends State<QuizScreen> {
                           bottom: choiceIndex == choices.length - 1 ? 0 : 10,
                         ),
                         child: _buildChoiceTile(
-                          label: String.fromCharCode(65 + choiceIndex),
+                          label: letter(choiceIndex),
                           text: choices[choiceIndex],
+                          readId: readId,
+                          readPart: choiceIndex + 1,
                           isSelected: isSelected,
                           onTap: () => updateSelectedAnswer(index, choiceIndex),
                         ),
@@ -454,6 +509,8 @@ class _QuizScreenState extends State<QuizScreen> {
   Widget _buildChoiceTile({
     required String label,
     required String text,
+    required Object readId,
+    required int readPart,
     required bool isSelected,
     required VoidCallback onTap,
   }) {
@@ -493,10 +550,13 @@ class _QuizScreenState extends State<QuizScreen> {
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: Text(
+              child: ReadAloudText(
                 text,
+                id: readId,
+                part: readPart,
+                skip: 3, // "A. " is read before the answer.
                 style: const TextStyle(
-                  fontSize: 16,
+                  fontSize: 18,
                   color: Constants.ink,
                   height: 1.35,
                 ),
@@ -528,7 +588,7 @@ class _QuizScreenState extends State<QuizScreen> {
               Text(
                 '${_currentPage + 1} / ${questions.length}',
                 style: const TextStyle(
-                  fontSize: 12,
+                  fontSize: 13,
                   fontWeight: FontWeight.w700,
                   color: Constants.mutedInk,
                 ),

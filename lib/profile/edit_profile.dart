@@ -260,7 +260,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 12,
+                  fontSize: 13,
                   fontWeight: FontWeight.w700,
                   color: isSelected ? Constants.ink : Constants.mutedInk,
                 ),

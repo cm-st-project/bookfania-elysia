@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:testapp3/components/page_guide.dart';
 import '../util/constants.dart';
 import '../util/firebase_utils.dart';
 
@@ -226,7 +227,10 @@ class _ChatPageState extends State<ChatPage> {
   Widget build(BuildContext context) {
     final messages = _sorted;
     return Scaffold(
-      appBar: AppBar(title: Text(_name)),
+      appBar: AppBar(
+        title: Text(_name),
+        actions: const [PageHelpButton(PageGuide.chat)],
+      ),
       body: SafeArea(
         child: Column(
           children: [

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:testapp3/components/page_guide.dart';
 import 'package:testapp3/create_account.dart';
 import 'package:testapp3/components/reading_cat.dart';
 import 'package:testapp3/login_page.dart';
@@ -119,7 +120,7 @@ class _LandingPageState extends State<LandingPage> {
             child: const Text(
               'YOUR COZY READING CORNER',
               style: TextStyle(
-                fontSize: 11,
+                fontSize: 12,
                 letterSpacing: 1.1,
                 fontWeight: FontWeight.w800,
                 color: Constants.ink,
@@ -139,7 +140,7 @@ class _LandingPageState extends State<LandingPage> {
           ),
           const SizedBox(height: 14),
           const Text(
-            'Find your next favorite book, grow gentle reading habits, and keep every chapter close.',
+            'Find fun books, take quizzes, and read a little every day!',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 17,
@@ -311,6 +312,7 @@ class _LandingPageState extends State<LandingPage> {
                   ),
                 ),
               ),
+              const PageHelpButton(PageGuide.signIn),
             ],
           ),
           const SizedBox(height: 16),

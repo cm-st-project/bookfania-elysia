@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:testapp3/components/page_guide.dart';
 import 'package:testapp3/chat/chat_page.dart';
 import 'package:testapp3/design_wrapper.dart';
 import 'package:testapp3/profile/profile.dart';
@@ -37,6 +38,7 @@ class FriendTile extends StatelessWidget {
             MaterialPageRoute(
               builder:
                   (_) => DesignWrapper(
+                    guide: PageGuide.readerProfile,
                     wrappedWidget: ProfileScreen(friendCode: friendCode),
                   ),
             ),

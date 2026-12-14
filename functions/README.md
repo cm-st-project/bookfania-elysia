@@ -1,7 +1,7 @@
 # Retained tooling
 
-The app is Cloud-Functions-free. `firebase.json` has no Functions source or emulator,
-and Flutter does not call the old API in `src/index.js`. That source and its former
+Not deployed. The app's only Cloud Function is the quiz function in `../quiz-function/`;
+`firebase.json` points there, and Flutter does not call the old API in `src/index.js`. That source and its former
 API tests are retained as historical work, not a runtime dependency.
 
 The active test here is `pnpm test:rules`, which uses only local Firestore.

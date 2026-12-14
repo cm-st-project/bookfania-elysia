@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:testapp3/components/page_guide.dart';
+import 'package:testapp3/components/read_aloud.dart';
 import 'package:testapp3/components/xp_bar.dart';
 import 'package:testapp3/quiz/quiz_setup.dart';
 import '../util/constants.dart';
@@ -27,11 +29,16 @@ class _QuizResultPageState extends State<QuizResultPage> {
   bool _isLoading = true;
 
   void _goToQuizHome() {
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(builder: (_) => const QuizSetupPage()),
-      (route) => false,
-    );
+    // Go back to the quiz builder underneath. Clearing the whole stack here
+    // removed the home screen, so the next Back press closed the app.
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      navigator.pop();
+    } else {
+      navigator.pushReplacement(
+        MaterialPageRoute(builder: (_) => const QuizSetupPage()),
+      );
+    }
   }
 
   @override
@@ -67,6 +74,10 @@ class _QuizResultPageState extends State<QuizResultPage> {
             onPressed: _goToQuizHome,
           ),
           title: const Text("Quiz Results"),
+          // Don't cover the score and XP celebration.
+          actions: const [
+            PageHelpButton(PageGuide.quizResult, autoShow: false),
+          ],
           centerTitle: true,
         ),
         body: Container(
@@ -177,6 +188,9 @@ class _QuizResultPageState extends State<QuizResultPage> {
         hasSelectedAnswer ? choices[selectedIdx] : 'Not answered';
     final correctAnswerText =
         hasCorrectAnswer ? choices[correctIdx] : 'Unavailable';
+    final explanation =
+        q["explanation"] is String ? (q["explanation"] as String).trim() : '';
+    final readId = 'result-${identityHashCode(widget.questions)}-$index';
 
     return Container(
       margin: EdgeInsets.only(
@@ -211,6 +225,59 @@ class _QuizResultPageState extends State<QuizResultPage> {
               "Correct answer: $correctAnswerText",
               style: const TextStyle(fontSize: 16, color: Colors.green),
             ),
+          if (explanation.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(12, 6, 6, 10),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.lightbulb_outline_rounded,
+                        size: 22,
+                        color: Constants.ink,
+                      ),
+                      const SizedBox(width: 6),
+                      const Expanded(
+                        child: Text(
+                          'Why?',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: Constants.ink,
+                          ),
+                        ),
+                      ),
+                      ReadAloudButton(
+                        id: readId,
+                        parts: [
+                          'The answer is $correctAnswerText.',
+                          explanation,
+                        ],
+                      ),
+                    ],
+                  ),
+                  ReadAloudText(
+                    explanation,
+                    id: readId,
+                    part: 1,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      color: Constants.ink,
+                      height: 1.35,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );

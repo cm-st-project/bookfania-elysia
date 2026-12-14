@@ -1,14 +1,55 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:http/http.dart' as http;
 
 import '../books/book.dart';
 import 'service_exception.dart';
 
+/// Calls the searchBooks Cloud Function. Replaced in tests.
+typedef CloudSearch = Future<Object?> Function(Map<String, dynamic> data);
+
 class BookService {
   final http.Client? _client;
-  BookService({http.Client? client}) : _client = client;
+  final CloudSearch? _cloud;
+
+  /// Searches go through the searchBooks Cloud Function, which uses the
+  /// project's Google Books key. If it fails, the app asks Google Books and
+  /// Open Library directly. Tests that pass [client] skip the function.
+  BookService({http.Client? client, CloudSearch? cloud})
+    : _client = client,
+      _cloud = cloud ?? (client == null ? _callCloud : null);
+
+  static Future<Object?> _callCloud(Map<String, dynamic> data) async {
+    final callable = FirebaseFunctions.instanceFor(
+      region: 'us-central1',
+    ).httpsCallable(
+      'searchBooks',
+      options: HttpsCallableOptions(timeout: const Duration(seconds: 20)),
+    );
+    return (await callable.call<Object?>(data)).data;
+  }
+
+  /// Books from the Cloud Function, or null if it is unavailable.
+  Future<List<Book>?> _cloudBooks(String mode, String query) async {
+    final cloud = _cloud;
+    if (cloud == null) return null;
+    try {
+      final data = await cloud({'mode': mode, 'query': query});
+      final items = data is Map ? data['items'] : null;
+      if (items is! List) return null;
+      return _googleBooks({
+        'items':
+            items
+                .whereType<Map>()
+                .map((item) => jsonDecode(jsonEncode(item)))
+                .toList(),
+      });
+    } catch (_) {
+      return null; // Not signed in, offline, or over a limit.
+    }
+  }
 
   final Map<String, List<Book>> _cache = {};
 
@@ -117,11 +158,13 @@ class BookService {
     final cached = _cache[key];
     if (cached != null) return cached;
 
-    List<Book> books;
-    try {
-      books = await _searchGoogleBooks(trimmed);
-    } on ServiceException {
-      books = await _searchOpenLibrary(trimmed);
+    var books = await _cloudBooks('search', trimmed);
+    if (books == null) {
+      try {
+        books = await _searchGoogleBooks(trimmed);
+      } on ServiceException {
+        books = await _searchOpenLibrary(trimmed);
+      }
     }
 
     if (_cache.length >= 30) _cache.remove(_cache.keys.first);
@@ -139,6 +182,15 @@ class BookService {
       unavailableMessage: 'Google Books is temporarily unavailable.',
       rateLimitMessage: 'Google Books is busy.',
     );
+    final items = data['items'];
+    if (items is List) {
+      // This is a kids app: hide books Google marks as mature.
+      data['items'] =
+          items.where((item) {
+            final info = item is Map ? item['volumeInfo'] : null;
+            return !(info is Map && info['maturityRating'] == 'MATURE');
+          }).toList();
+    }
     return _googleBooks(data);
   }
 
@@ -169,6 +221,89 @@ class BookService {
         })
         .whereType<Book>()
         .toList();
+  }
+
+  /// Google Books results for a suggestion query such as `inauthor:"Roald
+  /// Dahl"`. Keeps only books Google marks as not for mature readers, in
+  /// English, with a cover. If Google is unavailable and [author] is given,
+  /// uses Open Library's children's books by that author instead.
+  Future<List<Book>> kidSafeBooks(String query, {String? author}) async {
+    final fromCloud = await _cloudBooks('suggest', query);
+    if (fromCloud != null) {
+      return fromCloud.where((book) => book.thumbnailUrl.isNotEmpty).toList();
+    }
+    try {
+      return await _kidSafeGoogleBooks(query);
+    } on ServiceException {
+      if (author == null || author.trim().isEmpty) rethrow;
+      return _kidSafeOpenLibraryBooks(author.trim());
+    }
+  }
+
+  Future<List<Book>> _kidSafeOpenLibraryBooks(String author) async {
+    final data = await _get(
+      Uri.https('openlibrary.org', '/search.json', {
+        'author': author,
+        'limit': '20',
+        'language': 'eng',
+        'fields':
+            'key,title,author_name,number_of_pages_median,cover_i,subject',
+      }),
+      unavailableMessage: 'Book suggestions are temporarily unavailable.',
+      rateLimitMessage: 'Book suggestions are busy.',
+    );
+    final docs = data['docs'];
+    if (docs is! List) return [];
+    // Open Library has no maturity rating, so keep only books it files
+    // under children's or juvenile subjects.
+    bool forKids(Map item) {
+      final subjects = item['subject'];
+      return subjects is List &&
+          subjects.whereType<String>().any((s) {
+            final lower = s.toLowerCase();
+            return lower.contains('juvenile') || lower.contains('children');
+          });
+    }
+
+    return docs
+        .whereType<Map<String, dynamic>>()
+        .where(forKids)
+        .map(Book.fromOpenLibraryJson)
+        .where((book) => book.thumbnailUrl.isNotEmpty)
+        .toList();
+  }
+
+  Future<List<Book>> _kidSafeGoogleBooks(String query) async {
+    final data = await _get(
+      Uri.https('www.googleapis.com', '/books/v1/volumes', {
+        'q': query,
+        'maxResults': '20',
+        'printType': 'books',
+        'langRestrict': 'en',
+      }),
+      unavailableMessage: 'Google Books is temporarily unavailable.',
+      rateLimitMessage: 'Google Books is busy.',
+    );
+    final items = data['items'];
+    if (items is! List) return [];
+    return _googleBooks({
+      'items':
+          items.where((item) {
+            final info = item is Map ? item['volumeInfo'] : null;
+            final categories = info is Map ? info['categories'] : null;
+            // Authors like E. B. White also wrote books for adults, so only
+            // suggest books filed as children's or teen books.
+            return info is Map &&
+                info['maturityRating'] == 'NOT_MATURE' &&
+                categories is List &&
+                categories.whereType<String>().any(
+                  (c) => RegExp(
+                    'juvenile|young adult',
+                    caseSensitive: false,
+                  ).hasMatch(c),
+                );
+          }).toList(),
+    }).where((book) => book.thumbnailUrl.isNotEmpty).toList();
   }
 
   List<Book> _googleBooks(Map<String, dynamic> data) {

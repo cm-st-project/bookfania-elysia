@@ -1,10 +1,14 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:testapp3/components/page_intro.dart';
 import 'package:testapp3/components/reading_cat.dart';
 import 'package:testapp3/quiz/quiz_setup.dart';
+import 'package:testapp3/books/preview.dart';
 import 'package:testapp3/util/book_service.dart';
+import 'package:testapp3/util/book_suggestions.dart';
 import 'package:testapp3/util/constants.dart';
+import 'package:testapp3/util/firebase_utils.dart';
 
 import 'book.dart';
 import 'book_provider.dart';
@@ -23,13 +27,80 @@ class _BookScreenState extends State<BookScreen> {
   final booknamecontroller = TextEditingController();
   final bookService = BookService();
   Future<List<Book>>? _futureBooks;
+  Future<List<Suggestion>>? _suggestions;
+
+  @override
+  void initState() {
+    super.initState();
+    _suggestions = _loadSuggestions();
+  }
+
+  Future<List<Suggestion>> _loadSuggestions() async {
+    String? uid;
+    try {
+      uid = FirebaseAuth.instance.currentUser?.uid;
+    } catch (_) {
+      return []; // Firebase is not set up, for example in widget tests.
+    }
+    if (uid == null) return [];
+    final recent = await RecentBooks.load(uid);
+    var saved = <Map<String, dynamic>>[];
+    try {
+      final code = await FirebaseUtils.getCurrentUserFriendCode();
+      if (code != null) {
+        saved =
+            (await FirebaseUtils.getUserBooks(code) ?? [])
+                .whereType<Map<String, dynamic>>()
+                .toList();
+      }
+    } catch (_) {
+      // Use recent books only.
+    }
+    return BookSuggestions(bookService).load(recent: recent, saved: saved);
+  }
+
+  void _openSuggestion(Suggestion suggestion) {
+    final book = suggestion.book;
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid != null) {
+      RecentBooks.add(
+        uid,
+        RecentBook(
+          id: book.id,
+          title: book.title,
+          author: book.authors.join(' '),
+          genre: book.genre,
+        ),
+      );
+    }
+    if (widget.selectBookForQuiz) {
+      _selectBookForQuiz(book);
+      return;
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder:
+            (_) => BookPreview(
+              bookId: book.id,
+              title: book.title,
+              author: book.authors.join(' '),
+              description: book.description ?? '',
+              pages: book.pageCount,
+              genre: book.genre,
+              bookImageurl: book.thumbnailUrl,
+              shopurl: book.shopurl,
+            ),
+      ),
+    );
+  }
 
   void _selectBookForQuiz(Book book) {
     if (!book.supportsQuiz) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'This title is missing a valid catalog entry. Choose another edition for a quiz.',
+            'We can’t make a quiz for this book. Try another copy of it.',
           ),
         ),
       );
@@ -79,7 +150,10 @@ class _BookScreenState extends State<BookScreen> {
         Expanded(
           child:
               _futureBooks == null
-                  ? _buildWelcomeSearchState()
+                  ? ListView(
+                    padding: const EdgeInsets.only(bottom: 18),
+                    children: [_buildWelcomeSearchState(), _buildSuggestions()],
+                  )
                   : FutureBuilder<List<Book>>(
                     future: _futureBooks,
                     builder: (context, snapshot) {
@@ -223,6 +297,136 @@ class _BookScreenState extends State<BookScreen> {
     );
   }
 
+  Widget _buildSuggestions() {
+    return FutureBuilder<List<Suggestion>>(
+      future: _suggestions,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Padding(
+            padding: EdgeInsets.only(top: 22),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+                SizedBox(width: 10),
+                Text(
+                  'Finding books you might like...',
+                  style: TextStyle(fontSize: 15, color: Constants.mutedInk),
+                ),
+              ],
+            ),
+          );
+        }
+        final suggestions = snapshot.data ?? const <Suggestion>[];
+        if (suggestions.isEmpty) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: 22),
+            const Text(
+              'Books you might like',
+              style: TextStyle(
+                fontSize: 21,
+                fontWeight: FontWeight.w800,
+                color: Constants.ink,
+              ),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Picked from books you saved or looked at.',
+              style: TextStyle(fontSize: 14, color: Constants.mutedInk),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              // Taller with large system text so titles aren't cut off.
+              height: 190 + MediaQuery.textScalerOf(context).scale(76),
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: suggestions.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 12),
+                itemBuilder:
+                    (context, i) => _buildSuggestionCard(suggestions[i]),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildSuggestionCard(Suggestion suggestion) {
+    final book = suggestion.book;
+    return Semantics(
+      button: true,
+      label: '${book.title}. ${suggestion.reason}',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: () => _openSuggestion(suggestion),
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          width: 150,
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: Constants.surface,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: Constants.outline, width: 1.2),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: Image.network(
+                  book.thumbnailUrl,
+                  width: 130,
+                  height: 160,
+                  fit: BoxFit.cover,
+                  errorBuilder:
+                      (_, _, _) => Container(
+                        width: 130,
+                        height: 160,
+                        color: Constants.surfaceAlt,
+                        child: const Icon(
+                          Icons.menu_book,
+                          size: 40,
+                          color: Constants.mutedInk,
+                        ),
+                      ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                book.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: Constants.ink,
+                  height: 1.2,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                suggestion.reason,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: Constants.mutedInk,
+                  height: 1.25,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildWelcomeSearchState() {
     return Center(
       child: Container(
@@ -253,7 +457,7 @@ class _BookScreenState extends State<BookScreen> {
                       Text(
                         'YOUR READING LIST',
                         style: TextStyle(
-                          fontSize: 10,
+                          fontSize: 12,
                           letterSpacing: 1.2,
                           fontWeight: FontWeight.w800,
                           color: Constants.mutedInk,

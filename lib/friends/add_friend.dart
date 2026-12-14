@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:testapp3/components/page_guide.dart';
 import 'package:testapp3/friends/friend_tile.dart';
 import 'package:testapp3/util/constants.dart';
 
@@ -74,6 +75,7 @@ class _AddFriendPageState extends State<AddFriendPage> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Add Friend'),
+        actions: const [PageHelpButton(PageGuide.addFriend)],
         backgroundColor: Constants.appBar,
         foregroundColor: Constants.ink,
       ),
@@ -159,7 +161,7 @@ class _AddFriendPageState extends State<AddFriendPage> {
                 ),
                 SizedBox(height: 4),
                 Text(
-                  'Search by friend code or username, then open a profile to connect.',
+                  'Type a friend code or name to find your friend.',
                   style: TextStyle(
                     fontSize: 14,
                     height: 1.4,

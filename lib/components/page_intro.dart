@@ -33,7 +33,7 @@ class PageIntro extends StatelessWidget {
                 const Text(
                   'BOOKFANIA',
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 12,
                     letterSpacing: 1.4,
                     fontWeight: FontWeight.w800,
                     color: Constants.mutedInk,

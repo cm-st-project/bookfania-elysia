@@ -19,6 +19,13 @@
       }
     }
   },
+  "functions": [
+    {
+      "source": "quiz-function",
+      "codebase": "quiz",
+      "ignore": ["node_modules", "test", ".git", "*.local", "*.log"]
+    }
+  ],
   "firestore": {
     "rules": "firestore.rules",
     "indexes": "firestore.indexes.json"

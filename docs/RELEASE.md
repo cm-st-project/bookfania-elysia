@@ -1,10 +1,12 @@
-# Cloud-Functions-free setup and release
+# Setup and release
 
 ## Firebase configuration
 
 Keep the existing **bookfania** Firebase project, ID **readigo**, number
-**550818826311**. Firebase Auth and Firestore are the app's Firebase services.
-The app no longer uses an HTTP backend or Functions secrets.
+**550818826311**. Firebase Auth, Firestore and one Cloud Function (`generateQuiz`, in
+`quiz-function/`, Blaze plan) are the app's Firebase services. The function reads
+the `OPENAI_API_KEY` and `GOOGLE_BOOKS_API_KEY` secrets; see the README. The old
+`functions/` folder is not deployed.
 
 Deploy the matching rules and indexes before testing against the live project:
 
@@ -44,16 +46,11 @@ avatars, complete quest defaults, unknown legacy fields, and UID ownership.
 Resolve duplicate or unmatched identities before releasing; never let the app
 create a second profile to work around a missing mapping.
 
-## Direct OpenAI development option
+## Quiz function
 
-Use the ignored `dev-secrets.json` and debug command in the README. A key embedded
-in any mobile build can be extracted. Only use a development key and keep the
-build private. Revoke any previously distributed key. No new key has been created
-or configured by the code changes.
-
-Profile and release builds deliberately reject direct OpenAI generation. All
-other features remain available. Build release artifacts without the secrets
-file. Direct quizzes are not a production credential-storage solution.
+Set both secrets and deploy the function before releasing (commands in the
+README). Release builds never contain an OpenAI key. Do not build a release with
+`dev-secrets.json`. Revoke any key that was ever inside a shared build.
 
 ## Behavior and retention
 
@@ -63,7 +60,8 @@ file. Direct quizzes are not a production credential-storage solution.
   its saved result. This prevents accidental double rewards, not deliberate cheating.
 - Daily and weekly boundaries use UTC. League movement runs for the current reader
   when the app is used. There is no automatic rollover for inactive accounts and
-  no maintenance function, automatic expired-attempt deletion, or daily API quota.
+  no maintenance function or automatic expired-attempt deletion. The quiz
+  function limits each reader to 20 quizzes a day and the whole app to 1000.
 - Account deletion starts after UI reauthentication. The client marks the account
   as deleting, which blocks further writes and conversations, cleans data in pages,
   and deletes Auth last. If interrupted, sign in again to resume. There is no

@@ -1,11 +1,12 @@
 #!/bin/sh
-# Local debug builds with quiz configuration; never prints the credential.
+# Local debug builds with dev-secrets.json; never prints the credential.
+# Quizzes use the Cloud Function unless the file sets "DIRECT_OPENAI": true.
 set -eu
 project_dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$project_dir"
 
 if [ ! -s dev-secrets.json ]; then
-  printf '%s\n' 'Add a valid OPENAI_API_KEY to local dev-secrets.json first. See README.md.' >&2
+  printf '%s\n' 'Create a local dev-secrets.json first. See README.md.' >&2
   exit 1
 fi
 
